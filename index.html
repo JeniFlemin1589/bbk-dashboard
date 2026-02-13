@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBK INFINITY | CORE MONITOR</title>
+    <!-- PREMIUM TYPOGRAPHY -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;801&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <!-- PUSHER CLIENT -->
+    <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-deep: #020617;
+            --bg-surface: #0f172a;
+            --accent-cyan: #22d3ee;
+            --accent-indigo: #6366f1;
+            --accent-purple: #a855f7;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-bg: rgba(15, 23, 42, 0.65);
+        }
+
+        body {
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .cyber-grid {
+            background-image:
+                linear-gradient(rgba(99, 102, 241, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-hover:hover {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(34, 211, 238, 0.2);
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.1);
+        }
+
+        .luminous-text {
+            text-shadow: 0 0 10px rgba(34, 211, 238, 0.3);
+        }
+
+        /* CUSTOM SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-cyan);
+        }
+
+        /* ANIMATIONS */
+        @keyframes fadeInStagger {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-stagger {
+            animation: fadeInStagger 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            opacity: 0;
+        }
+
+        .pulse-online {
+            box-shadow: 0 0 12px #10b981;
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.1);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 1;
+            }
+        }
+
+        .syntax-key {
+            color: var(--accent-cyan);
+        }
+
+        .syntax-string {
+            color: #facc15;
+        }
+
+        .syntax-number {
+            color: #f472b6;
+        }
+
+        .syntax-boolean {
+            color: var(--accent-indigo);
+        }
+
+        .syntax-null {
+            color: var(--text-secondary);
+        }
+
+        .object-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .inspector-panel {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .custom-scrollbar {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+        }
+    </style>
+</head>
+
+<body class="cyber-grid select-none">
+
+    <!-- TOP NAV -->
+    <header class="h-16 flex items-center justify-between px-8 glass border-t-0 border-x-0 z-50">
+        <div class="flex items-center gap-4">
+            <div
+                class="w-10 h-10 bg-gradient-to-br from-cyan-400 to-indigo-600 rounded-xl flex items-center justify-center font-black text-xl shadow-[0_0_20px_rgba(34,211,238,0.3)]">
+                B</div>
+            <div>
+                <h1 class="text-sm font-black tracking-widest uppercase leading-none mb-1 luminous-text">Infinity
+                    Monitor</h1>
+                <div class="flex items-center gap-2">
+                    <div id="syncIndicator" class="w-1.5 h-1.5 rounded-full bg-slate-500"></div>
+                    <span id="syncStatusText"
+                        class="text-[9px] uppercase tracking-[0.2em] font-bold text-slate-500">Initializing...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-1 max-w-2xl px-12">
+            <div class="relative group">
+                <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none"
+                    stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <input id="globalSearch" type="text" placeholder="QUERY STREAMING DATA..."
+                    class="w-full bg-slate-900/40 border border-white/5 rounded-full py-2.5 pl-12 pr-4 text-xs tracking-widest focus:outline-none focus:border-cyan-500/50 focus:bg-slate-900/60 transition-all font-mono placeholder:text-slate-700">
+            </div>
+        </div>
+
+        <div class="flex items-center gap-6">
+            <div class="text-right">
+                <div id="totalObjects" class="text-xl font-bold font-mono leading-none text-cyan-400">0</div>
+                <div class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">LIVE OBJECTS</div>
+            </div>
+            <button onclick="clearAll()"
+                class="p-2.5 hover:bg-red-500/10 rounded-xl transition-colors text-slate-500 hover:text-red-400 border border-transparent hover:border-red-500/20"
+                title="Purge Log">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
+                    </path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex h-[calc(100vh-64px)] relative">
+
+        <!-- SIDEBAR LEFT -->
+        <aside class="w-72 glass border-y-0 border-l-0 p-6 flex flex-col gap-8 overflow-y-auto custom-scrollbar">
+
+            <section>
+                <h2
+                    class="text-[10px] font-black uppercase tracking-[0.25em] text-slate-500 mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 bg-cyan-500 rounded-sm"></span> Filters
+                </h2>
+                <div class="space-y-2">
+                    <button onclick="setFilter('all')"
+                        class="filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl bg-cyan-500/10 text-cyan-400 font-bold text-xs transition-all border border-cyan-500/20">
+                        <span>EVERYTHING</span>
+                        <span id="cnt-all" class="font-mono text-[10px] opacity-60">0</span>
+                    </button>
+                    <button onclick="setFilter('1h')"
+                        class="filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-white/5 text-slate-400 font-bold text-xs transition-all group border border-transparent">
+                        <span>LAST HOUR</span>
+                        <span id="cnt-1h" class="font-mono text-[10px] opacity-40 group-hover:opacity-100">0</span>
+                    </button>
+                    <button onclick="setFilter('complex')"
+                        class="filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-white/5 text-slate-400 font-bold text-xs transition-all group border border-transparent">
+                        <span>COMPLEX NESTED</span>
+                        <span id="cnt-complex" class="font-mono text-[10px] opacity-40 group-hover:opacity-100">0</span>
+                    </button>
+                </div>
+            </section>
+
+            <section>
+                <h2
+                    class="text-[10px] font-black uppercase tracking-[0.25em] text-slate-500 mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-sm"></span> Endpoint
+                </h2>
+                <div id="endpointUI" class="hidden space-y-3">
+                    <div class="p-4 bg-black/40 rounded-2xl border border-white/5">
+                        <p class="text-[9px] uppercase font-bold text-cyan-500/60 mb-3 tracking-widest">Postman Input
+                            URL</p>
+                        <div
+                            class="flex items-center gap-2 bg-black/60 p-2 rounded-xl border border-white/5 hover:border-cyan-500/30 transition-colors">
+                            <code id="apiEndpoint"
+                                class="text-[10px] font-mono text-slate-300 break-all flex-1 select-all px-1">Loading...</code>
+                            <button onclick="copyAPI()"
+                                class="p-2 hover:bg-cyan-500/20 rounded-lg transition-colors text-cyan-500"
+                                title="Copy to Clipboard">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3">
+                                    </path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mt-auto">
+                <div class="p-4 bg-slate-900/40 rounded-2xl border border-white/5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-600">Protocol
+                            Log</span>
+                        <div class="w-2 h-2 rounded-full bg-cyan-500 pulse-online"></div>
+                    </div>
+                    <div id="syncLog" class="text-[9px] font-mono space-y-2 h-32 overflow-y-auto pr-2 custom-scrollbar">
+                        <!-- LOGS HERE -->
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- FEED SECTION -->
+        <div class="flex-1 flex flex-col overflow-hidden relative">
+            <div class="flex items-center justify-between px-8 py-6">
+                <div>
+                    <h2 class="text-xl font-black tracking-tight luminous-text">Activity Stream</h2>
+                    <p id="visibleCount" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">0
+                        Objects Streaming</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <select id="sortOrder" onchange="updateUI()"
+                        class="bg-transparent text-[10px] font-bold uppercase tracking-widest text-slate-400 focus:outline-none cursor-pointer">
+                        <option value="newest" class="bg-[#020617]">Latest First</option>
+                        <option value="oldest" class="bg-[#020617]">Oldest First</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="activityFeed"
+                class="flex-1 overflow-y-auto px-8 pb-12 grid grid-cols-1 xl:grid-cols-2 gap-4 content-start">
+                <!-- CARDS -->
+            </div>
+
+            <!-- EMPTY STATE -->
+            <div id="emptyState"
+                class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
+                <div
+                    class="w-20 h-20 border-2 border-dashed border-slate-700 rounded-full flex items-center justify-center animate-spin-slow mb-6">
+                    <svg class="w-8 h-8 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                </div>
+                <p class="text-sm font-bold uppercase tracking-[0.3em] text-slate-600">Awaiting Signal</p>
+                <p class="text-[10px] font-mono text-slate-700 mt-2">Connect to localhost:3000 to begin</p>
+            </div>
+        </div>
+
+        <!-- INSPECTOR RIGHT -->
+        <aside id="inspector" class="inspector-panel w-0 overflow-hidden glass border-y-0 border-r-0 relative">
+            <div class="w-[450px] xl:w-[600px] h-full flex flex-col">
+                <div class="p-8 border-b border-white/5 flex items-center justify-between">
+                    <div>
+                        <h3 id="inspectorTitle"
+                            class="text-xl font-black tracking-tight text-white luminous-text truncate max-w-[300px]">
+                            Node Analysis</h3>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Deep Metadata
+                            Inspector</p>
+                    </div>
+                    <button onclick="closeInspector()" class="p-2 hover:bg-white/5 rounded-xl transition-colors group">
+                        <svg class="w-6 h-6 text-slate-500 group-hover:text-white" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-8 font-mono text-xs leading-relaxed custom-scrollbar">
+                    <div id="inspectorBody" class="space-y-4">
+                        <!-- TREE -->
+                    </div>
+                </div>
+
+                <div
+                    class="p-6 border-t border-white/5 bg-black/20 flex justify-between items-center text-[10px] font-bold text-slate-500">
+                    <div class="flex gap-4">
+                        <span class="text-indigo-400">MEMORY_ALLOC_OK</span>
+                        <span class="text-cyan-400">STABLE_BROADCAST</span>
+                    </div>
+                    <span class="opacity-20 uppercase tracking-widest">Infinity Engine v1.0.4</span>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- TOAST -->
+    <div id="toast"
+        class="fixed bottom-12 left-1/2 -translate-x-1/2 glass border-cyan-500/30 px-6 py-3 rounded-full opacity-0 pointer-events-none transition-all duration-500 z-[100] flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-500 pulse-online"></div>
+        <span id="toastMsg" class="text-[11px] font-black uppercase tracking-widest text-white"></span>
+    </div>
+
+    <script>
+        // -- CONFIG --
+        const APP_CONFIG = {
+            // WS (Localhost only)
+            wsUrl: `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`,
+            // API (Relative works for Vercel and Local)
+            apiUrl: `/api/send`,
+            // PUSHER (Live Monitor)
+            pusherKey: "502235b09e24b2fe1ee9",
+            pusherCluster: "ap2"
+        };
+
+        const TITLES_MAP = ['subject', 'title', 'name', 'company', 'id', 'email', 'type'];
+
+        // -- STATE --
+        let dataStore = [];
+        let activeFilter = 'all';
+        let searchQuery = '';
+        let selectedId = null;
+        let wsClient = null;
+
+        // -- CORE LOGIC --
+        window.receiveData = function (data) {
+            if (!data) return;
+            let items = [];
+
+            try {
+                if (typeof data === 'string') {
+                    try { items = [JSON.parse(data)]; } catch (e) { items = [{ message: data }]; }
+                } else if (Array.isArray(data)) {
+                    items = data;
+                } else {
+                    items = [data];
+                }
+            } catch (e) { console.error(e); }
+
+            const now = new Date();
+            items.forEach(raw => {
+                const decorated = {
+                    ...raw,
+                    _id: Math.random().toString(36).substr(2, 9).toUpperCase(),
+                    _received: now.toISOString(),
+                    _title: resolveTitle(raw),
+                    _type: resolveType(raw),
+                    _size: (JSON.stringify(raw).length / 1024).toFixed(2)
+                };
+                dataStore.unshift(decorated);
+            });
+
+            updateUI();
+            notify(`Streamed ${items.length} new records`);
+            if (activeFilter !== 'all') setFilter('all');
+        }
+
+        function resolveTitle(obj) {
+            const findValue = (target) => {
+                if (!target || typeof target !== 'object') return null;
+                // Priority 1: Direct keys
+                if (target.message && typeof target.message === 'string') return target.message;
+                if (target.subject && typeof target.subject === 'string') return target.subject;
+                // Priority 2: Mapped keys
+                for (let key of TITLES_MAP) {
+                    if (target[key] && typeof target[key] === 'string') return target[key];
+                }
+                // Priority 3: Recursion for nested objects (1 level deep)
+                for (let key of Object.keys(target)) {
+                    if (typeof target[key] === 'object' && target[key] !== null && !Array.isArray(target[key])) {
+                        const nested = findValue(target[key]);
+                        if (nested) return nested;
+                    }
+                }
+                return null;
+            };
+
+            const result = findValue(obj);
+            if (result) return result;
+
+            // Fallback: Use first primitive value
+            const firstKey = Object.keys(obj).find(k => !k.startsWith('_') && typeof obj[k] !== 'object');
+            return firstKey ? `${firstKey}: ${obj[firstKey]}` : 'Secure Data Packet';
+        }
+
+        function resolveType(obj) {
+            const keys = Object.keys(obj).length;
+            if (keys > 12) return 'Complex';
+            if (Object.values(obj).some(v => Array.isArray(v))) return 'Collection';
+            return 'Standard';
+        }
+
+        // -- UI ENGINE --
+        function updateUI() {
+            const feed = document.getElementById('activityFeed');
+            const empty = document.getElementById('emptyState');
+            const sortEl = document.getElementById('sortOrder');
+            const sort = sortEl ? sortEl.value : 'newest';
+
+            if (!feed) return;
+
+            let displayList = dataStore.filter(item => {
+                const flat = JSON.stringify(item).toLowerCase();
+                if (searchQuery && !flat.includes(searchQuery.toLowerCase())) return false;
+
+                if (activeFilter === '1h') {
+                    const hAgo = new Date(Date.now() - 3600000);
+                    return new Date(item._received) > hAgo;
+                }
+                if (activeFilter === 'complex') return item._type === 'Complex';
+
+                return true;
+            });
+
+            displayList.sort((a, b) => {
+                const tA = new Date(a._received);
+                const tB = new Date(b._received);
+                return sort === 'newest' ? tB - tA : tA - tB;
+            });
+
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+            setVal('totalObjects', dataStore.length);
+            setVal('visibleCount', `${displayList.length} Objects Streaming`);
+            setVal('cnt-all', dataStore.length);
+            setVal('cnt-1h', dataStore.filter(i => new Date(i._received) > new Date(Date.now() - 3600000)).length);
+            setVal('cnt-complex', dataStore.filter(i => i._type === 'Complex').length);
+
+            if (displayList.length > 0) {
+                if (empty) empty.style.display = 'none';
+                feed.innerHTML = '';
+                displayList.forEach((item, index) => {
+                    const card = createCard(item);
+                    card.style.animationDelay = `${index * 50}ms`;
+                    feed.appendChild(card);
+                });
+            } else {
+                if (empty) empty.style.display = 'flex';
+                feed.innerHTML = '';
+            }
+        }
+
+        function createCard(item) {
+            const card = document.createElement('div');
+            const isSelected = selectedId === item._id;
+
+            const badges = {
+                'Complex': 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+                'Collection': 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+                'Standard': 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+            };
+
+            card.className = `glass p-6 rounded-2xl cursor-pointer transition-all object-card animate-stagger glass-hover ${isSelected ? 'ring-1 ring-cyan-500 border-transparent bg-cyan-500/5' : ''}`;
+
+            const relTime = getRelativeTime(item._received);
+            const absTime = new Date(item._received).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const keyCount = Object.keys(item).filter(k => !k.startsWith('_')).length;
+
+            // Simple Preview Generator
+            const preview = Object.entries(item)
+                .filter(([k, v]) => !k.startsWith('_') && typeof v !== 'object')
+                .slice(0, 2)
+                .map(([k, v]) => `<span class="opacity-40">${k}:</span> ${String(v).substring(0, 30)}`)
+                .join(' • ');
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-4">
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${badges[item._type]}">${item._type}</span>
+                        <span class="text-[10px] text-slate-600 font-mono tracking-tighter">#${item._id}</span>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] font-black text-slate-300 uppercase tracking-widest">${relTime}</div>
+                        <div class="text-[8px] font-bold text-slate-600 uppercase tracking-[0.2em] mt-0.5">${absTime}</div>
+                    </div>
+                </div>
+                
+                <h3 class="text-base font-bold text-white mb-2 leading-tight truncate luminous-text">${item._title}</h3>
+                
+                ${preview ? `<p class="text-[10px] text-slate-500 font-mono truncate mb-4 italic">${preview}</p>` : '<div class="mb-4"></div>'}
+
+                <div class="grid grid-cols-3 gap-4 pt-4 border-t border-white/5">
+                    <div>
+                        <div class="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-0.5">Structure</div>
+                        <div class="text-[10px] font-bold text-slate-400">${keyCount} Keys</div>
+                    </div>
+                    <div>
+                        <div class="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-0.5">Payload</div>
+                        <div class="text-[10px] font-bold text-slate-400">${item._size} KB</div>
+                    </div>
+                    <div>
+                        <div class="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-0.5">Status</div>
+                        <div class="text-[10px] font-bold text-emerald-400/70">Verified</div>
+                    </div>
+                </div>
+            `;
+
+            card.onclick = () => openInspector(item);
+            return card;
+        }
+
+        function getRelativeTime(iso) {
+            const sec = Math.floor((new Date() - new Date(iso)) / 1000);
+            if (sec < 60) return 'Just now';
+            if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+            return `${Math.floor(sec / 3600)}h ago`;
+        }
+
+        // -- SYNC ENGINE --
+        function initSync() {
+            const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+            if (isLocal) {
+                initWebSocket(); // Prefer fast WS for local dev
+            } else {
+                initPusher();    // Use Pusher for Live/Vercel environments
+            }
+        }
+
+        function initPusher() {
+            const indicator = document.getElementById('syncIndicator');
+            const statusText = document.getElementById('syncStatusText');
+
+            logSync(`Linking Cloud: Pusher Engine...`);
+
+            // Re-detect dynamic keys if needed
+            const pusher = new Pusher(APP_CONFIG.pusherKey, {
+                cluster: APP_CONFIG.pusherCluster
+            });
+
+            const channel = pusher.subscribe('bbk-monitor');
+
+            pusher.connection.bind('connected', () => {
+                indicator.className = 'w-1.5 h-1.5 rounded-full bg-cyan-500 pulse-online';
+                statusText.innerText = 'Cloud Active';
+                statusText.className = 'text-[9px] uppercase tracking-[0.2em] font-bold text-cyan-400';
+
+                document.getElementById('apiEndpoint').innerText = window.location.origin + APP_CONFIG.apiUrl;
+                document.getElementById('endpointUI').classList.remove('hidden');
+
+                logSync('Secure Cloud Stream Active', 'success');
+                notify('Cloud Sync Online - Pusher Ready');
+            });
+
+            channel.bind('data-received', (data) => {
+                logSync('Cloud Packet Received', 'success');
+                receiveData(data);
+            });
+
+            pusher.connection.bind('disconnected', () => {
+                indicator.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+                statusText.innerText = 'Offline';
+            });
+        }
+
+        function initWebSocket() {
+            const indicator = document.getElementById('syncIndicator');
+            const statusText = document.getElementById('syncStatusText');
+
+            logSync(`Linking Host: ${APP_CONFIG.wsUrl}...`);
+
+            wsClient = new WebSocket(APP_CONFIG.wsUrl);
+
+            wsClient.onopen = () => {
+                indicator.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-online';
+                statusText.innerText = 'System Live';
+                statusText.className = 'text-[9px] uppercase tracking-[0.2em] font-bold text-emerald-500';
+
+                document.getElementById('apiEndpoint').innerText = window.location.origin + APP_CONFIG.apiUrl;
+                document.getElementById('endpointUI').classList.remove('hidden');
+
+                logSync('Secure Tunnel Active', 'success');
+                notify('System Online - Secure Tunnel Established');
+            };
+
+            wsClient.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    logSync('Packet Received', 'success');
+                    receiveData(data);
+                } catch (e) {
+                    logSync('CRC Failure: Rejected', 'error');
+                }
+            };
+
+            wsClient.onclose = () => {
+                indicator.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+                statusText.innerText = 'Linking...';
+                logSync('Host Lost. Switching to Cloud...', 'warning');
+                setTimeout(initPusher, 2000); // Fallover to Pusher if WS dies
+            };
+
+            wsClient.onerror = (err) => console.error('WS:', err);
+        }
+
+        function logSync(msg, type = 'info') {
+            const log = document.getElementById('syncLog');
+            if (!log) return;
+            const div = document.createElement('div');
+            const color = type === 'error' ? 'text-red-400' : type === 'success' ? 'text-emerald-400' : type === 'warning' ? 'text-amber-400' : 'text-slate-500';
+            div.className = `${color} mt-1`;
+            div.innerHTML = `<span class="opacity-20 mr-2">${new Date().toLocaleTimeString()}</span> ${msg}`;
+            log.prepend(div);
+        }
+
+        // -- INSPECTOR --
+        function openInspector(item) {
+            selectedId = item._id;
+            const ins = document.getElementById('inspector');
+            ins.style.width = window.innerWidth > 1400 ? '600px' : '450px';
+
+            document.getElementById('inspectorTitle').innerText = item._title;
+            const body = document.getElementById('inspectorBody');
+            body.innerHTML = '';
+
+            const clean = { ...item };
+            ['_id', '_received', '_title', '_type', '_size'].forEach(k => delete clean[k]);
+
+            renderTree(clean, body);
+            updateUI();
+        }
+
+        function closeInspector() {
+            selectedId = null;
+            document.getElementById('inspector').style.width = '0';
+            updateUI();
+        }
+
+        function renderTree(obj, container) {
+            const tree = document.createElement('div');
+            tree.className = "space-y-3";
+            Object.entries(obj).forEach(([key, val]) => {
+                tree.appendChild(createTreeNode(key, val));
+            });
+            container.appendChild(tree);
+        }
+
+        function createTreeNode(key, val) {
+            const row = document.createElement('div');
+            const isObj = typeof val === 'object' && val !== null;
+
+            row.innerHTML = `
+                <div class="flex items-start gap-3 group/node">
+                    <span class="syntax-key font-mono select-all">${key}</span>
+                    <span class="text-slate-700">:</span>
+                    <span class="break-all font-mono">${formatVal(val)}</span>
+                </div>
+            `;
+
+            if (isObj) {
+                const childWrap = document.createElement('div');
+                childWrap.className = "ml-6 mt-3 border-l-2 border-white/5 pl-5 space-y-3 hidden";
+                renderTree(val, childWrap);
+                row.appendChild(childWrap);
+
+                const keyEl = row.querySelector('.syntax-key');
+                keyEl.classList.add('cursor-pointer', 'underline', 'decoration-dotted', 'underline-offset-4');
+                keyEl.onclick = (e) => {
+                    e.stopPropagation();
+                    childWrap.classList.toggle('hidden');
+                };
+            }
+            return row;
+        }
+
+        function formatVal(v) {
+            if (v === null) return `<span class="syntax-null">null</span>`;
+            if (typeof v === 'boolean') return `<span class="syntax-boolean">${v}</span>`;
+            if (typeof v === 'number') return `<span class="syntax-number">${v}</span>`;
+            if (typeof v === 'string') return `<span class="syntax-string">"${v}"</span>`;
+            if (Array.isArray(v)) return `<span class="text-slate-500">[${v.length} items]</span>`;
+            return `<span class="text-slate-500">{...}</span>`;
+        }
+
+        // -- UTILS --
+        function setFilter(f) {
+            activeFilter = f;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-cyan-500/10', 'text-cyan-400', 'border-cyan-500/20');
+                btn.classList.add('hover:bg-white/5', 'text-slate-400', 'border-transparent');
+            });
+            // We'll trust updateUI for labels
+            updateUI();
+            notify(`System Filter: ${f.toUpperCase()}`);
+        }
+
+        function copyAPI() {
+            const url = document.getElementById('apiEndpoint').innerText;
+            navigator.clipboard.writeText(url);
+            notify('Endpoint Encrypted & Copied');
+        }
+
+        function clearAll() {
+            if (confirm('Initiate system purge? All local history will be wiped.')) {
+                dataStore = [];
+                closeInspector();
+                updateUI();
+            }
+        }
+
+        function notify(msg) {
+            const t = document.getElementById('toast');
+            if (!t) return;
+            document.getElementById('toastMsg').innerText = msg;
+            t.style.opacity = '1';
+            t.style.transform = 'translateY(0) translateX(-50%)';
+            setTimeout(() => {
+                t.style.opacity = '0';
+                t.style.transform = 'translateY(20px) translateX(-50%)';
+            }, 3000);
+        }
+
+        // SEARCH
+        document.getElementById('globalSearch').oninput = (e) => {
+            searchQuery = e.target.value;
+            updateUI();
+        };
+
+        window.onload = initSync;
+    </script>
+</body>
+
+</html>

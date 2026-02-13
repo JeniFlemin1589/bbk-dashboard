@@ -1,0 +1,6 @@
+node_modules/
+.vercel/
+.env
+.env.local
+package-lock.json
+start_dashboard.bat
